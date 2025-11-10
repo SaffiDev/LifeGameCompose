@@ -28,87 +28,73 @@ fun GameCanvas(
     onOffsetChange: (Float, Float) -> Unit,
     onCellToggle: (Int, Int) -> Unit
 ) {
-    // === ОБНОВЛЕНИЕ ГРИДА ===
+    var frame by remember { mutableStateOf(0) }
+
+    // автоматическое обновление
     LaunchedEffect(running, speed) {
         while (running) {
             grid.update()
+            frame++
             delay(speed.toLong())
         }
     }
 
-    // === СТАРТОВЫЕ ФИГУРЫ ===
     LaunchedEffect(Unit) {
         repeat(3) { grid.addRandomPattern() }
     }
 
-    // === КАНВАС С ПОДДЕРЖКОЙ ВВОДА ===
     Canvas(
         modifier = Modifier
-            .size((LifeGrid.COLS * LifeGrid.CELL_SIZE).dp, (LifeGrid.ROWS * LifeGrid.CELL_SIZE).dp)
+            .size(
+                (LifeGrid.COLS * LifeGrid.CELL_SIZE).dp,
+                (LifeGrid.ROWS * LifeGrid.CELL_SIZE).dp
+            )
             .background(Color(25, 25, 25))
-            // КЛИК ПО КЛЕТКЕ
             .pointerInput(Unit) {
                 if (!running) {
                     detectTapGestures { offset ->
-                        val cellX = ((offset.x - offsetX) / scale).toInt() / LifeGrid.CELL_SIZE
-                        val cellY = ((offset.y - offsetY) / scale).toInt() / LifeGrid.CELL_SIZE
+                        val cellX = (offset.x / (LifeGrid.CELL_SIZE * scale)).toInt()
+                        val cellY = (offset.y / (LifeGrid.CELL_SIZE * scale)).toInt()
                         onCellToggle(cellX, cellY)
                     }
                 }
             }
-            // ПЕРЕТАСКИВАНИЕ
-            .pointerInput(Unit) {
-                detectDragGestures { _, drag ->
-                    onOffsetChange(drag.x, drag.y)
-                }
-            }
-            // КОЛЕСО МЫШИ (масштаб)
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        event.changes.forEach { change ->
-                            if (change.scrollDelta.y != 0f) {
-                                val newScale = (scale * if (change.scrollDelta.y > 0) 1.1f else 0.9f).coerceIn(0.5f, 5f)
-                                onScaleChange(newScale)
-                            }
-                        }
-                    }
-                }
-            }
     ) {
-        // === РАЗМЕР КАНВАСА ===
+        frame // триггер перерисовки
+
         val canvasWidth = drawContext.size.width
         val canvasHeight = drawContext.size.height
 
-        // === СЕТКА ===
         if (showGrid) {
             for (x in 0..canvasWidth.toInt() step LifeGrid.CELL_SIZE) {
                 drawLine(
                     Color(40, 40, 40),
-                    Offset(x * scale + offsetX, offsetY),
-                    Offset(x * scale + offsetX, canvasHeight * scale + offsetY)
+                    Offset(x.toFloat(), 0f),
+                    Offset(x.toFloat(), canvasHeight)
                 )
             }
             for (y in 0..canvasHeight.toInt() step LifeGrid.CELL_SIZE) {
                 drawLine(
                     Color(40, 40, 40),
-                    Offset(offsetX, y * scale + offsetY),
-                    Offset(canvasWidth * scale + offsetX, y * scale + offsetY)
+                    Offset(0f, y.toFloat()),
+                    Offset(canvasWidth, y.toFloat())
                 )
             }
         }
 
-        // === КЛЕТКИ ===
         for (r in 0 until LifeGrid.ROWS) {
             for (c in 0 until LifeGrid.COLS) {
                 if (grid[r, c]) {
-                    val x = c * LifeGrid.CELL_SIZE * scale + offsetX
-                    val y = r * LifeGrid.CELL_SIZE * scale + offsetY
                     drawRect(
                         color = Color(0, 255, 0),
-                        topLeft = Offset(x, y),
-                        size = Size(LifeGrid.CELL_SIZE * scale - 1, LifeGrid.CELL_SIZE * scale - 1)
+                        topLeft = Offset(
+                            c * LifeGrid.CELL_SIZE * scale,
+                            r * LifeGrid.CELL_SIZE * scale
+                        ),
+                        size = Size(
+                            LifeGrid.CELL_SIZE * scale - 1,
+                            LifeGrid.CELL_SIZE * scale - 1
+                        )
                     )
                 }
             }
